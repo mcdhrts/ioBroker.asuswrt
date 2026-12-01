@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "asuswrt",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "news": {
+      "1.0.9": {
+        "en": "Fix: device objects were deleted and recreated on every start (history settings, room/function assignment were lost); a password stored in plain text by 1.0.5 or older is now encrypted on start instead of breaking the SSH login after the upgrade; MAC addresses with '-' are accepted",
+        "de": "Fix: Geräte-Objekte wurden bei jedem Start gelöscht und neu angelegt (History-Einstellungen, Raum-/Funktionszuordnung gingen verloren); ein von 1.0.5 oder älter im Klartext gespeichertes Passwort wird jetzt beim Start verschlüsselt, statt nach dem Update den SSH-Login zu verhindern; MAC-Adressen mit '-' werden akzeptiert",
+        "ru": "Исправлено: объекты устройств удалялись и создавались заново при каждом запуске (терялись настройки истории, привязка к комнатам/функциям); пароль, сохранённый открытым текстом версией 1.0.5 или старше, теперь шифруется при запуске, а не ломает вход по SSH после обновления; принимаются MAC-адреса с '-'",
+        "pt": "Correção: os objetos de dispositivo eram excluídos e recriados a cada inicialização (configurações de histórico e atribuição de sala/função eram perdidas); uma senha armazenada em texto simples pela versão 1.0.5 ou anterior agora é criptografada na inicialização em vez de quebrar o login SSH após a atualização; endereços MAC com '-' são aceitos",
+        "nl": "Fix: apparaatobjecten werden bij elke start verwijderd en opnieuw aangemaakt (historie-instellingen en kamer-/functietoewijzing gingen verloren); een door 1.0.5 of ouder als platte tekst opgeslagen wachtwoord wordt nu bij het starten versleuteld in plaats van de SSH-login na de update te breken; MAC-adressen met '-' worden geaccepteerd",
+        "fr": "Correctif : les objets des appareils étaient supprimés et recréés à chaque démarrage (paramètres d'historique et affectation pièce/fonction perdus) ; un mot de passe stocké en clair par la version 1.0.5 ou antérieure est désormais chiffré au démarrage au lieu de bloquer la connexion SSH après la mise à jour ; les adresses MAC avec '-' sont acceptées",
+        "it": "Correzione: gli oggetti dei dispositivi venivano eliminati e ricreati a ogni avvio (impostazioni della cronologia e assegnazione stanza/funzione andavano perse); una password salvata in chiaro dalla versione 1.0.5 o precedente viene ora crittografata all'avvio invece di bloccare l'accesso SSH dopo l'aggiornamento; gli indirizzi MAC con '-' sono accettati",
+        "es": "Corrección: los objetos de dispositivo se eliminaban y recreaban en cada inicio (se perdían la configuración del historial y la asignación de habitación/función); una contraseña guardada en texto plano por la versión 1.0.5 o anterior ahora se cifra al iniciar en lugar de romper el inicio de sesión SSH tras la actualización; se aceptan direcciones MAC con '-'",
+        "pl": "Poprawka: obiekty urządzeń były usuwane i tworzone ponownie przy każdym uruchomieniu (utracone ustawienia historii i przypisanie do pomieszczeń/funkcji); hasło zapisane jawnym tekstem przez wersję 1.0.5 lub starszą jest teraz szyfrowane przy uruchomieniu zamiast blokować logowanie SSH po aktualizacji; akceptowane są adresy MAC z '-'",
+        "uk": "Виправлено: об'єкти пристроїв видалялися та створювалися заново під час кожного запуску (втрачалися налаштування історії, прив'язка до кімнат/функцій); пароль, збережений відкритим текстом версією 1.0.5 або старішою, тепер шифрується під час запуску замість того, щоб ламати вхід SSH після оновлення; приймаються MAC-адреси з '-'",
+        "zh-cn": "修复：每次启动时设备对象都会被删除并重新创建（历史设置、房间/功能分配丢失）；由 1.0.5 或更早版本以明文保存的密码现在会在启动时加密，而不会在升级后导致 SSH 登录失败；接受带 '-' 的 MAC 地址"
+      },
       "1.0.8": {
         "en": "Node.js 26 is now tested and supported, update dependencies (adapter-core 3.4.3, testing 6.3.2), Dependabot auto-merge uses pull_request instead of pull_request_target",
         "de": "Node.js 26 wird jetzt getestet und unterstützt, Abhängigkeiten aktualisiert (adapter-core 3.4.3, testing 6.3.2), Dependabot-Auto-Merge nutzt pull_request statt pull_request_target",
@@ -80,19 +93,6 @@
         "pl": "Naprawiono błąd 404 interfejsu administratora, zaktualizowano dokumentację wymagań, ulepszono testy integracyjne, zaktualizowano zależności, dodano kompleksowe tłumaczenia",
         "uk": "Виправлено помилку 404 інтерфейсу адміністратора, оновлено документацію вимог, покращено інтеграційні тести, оновлено залежності, додано комплексні переклади",
         "zh-cn": "修复管理界面 404 错误，更新需求文档，改进集成测试，更新依赖项，添加全面翻译"
-      },
-      "1.0.1": {
-        "en": "Add Support for Compact Mode",
-        "de": "Compact Mode wird unterstützt",
-        "ru": "Добавлена поддержка компактного режима",
-        "pt": "Adicionar suporte para modo compacto",
-        "nl": "Ondersteuning voor compacte modus toegevoegd",
-        "fr": "Ajouter le support du mode compact",
-        "it": "Aggiunto supporto per la modalità compatta",
-        "es": "Agregar soporte para modo compacto",
-        "pl": "Dodano obsługę trybu kompaktowego",
-        "uk": "Додано підтримку компактного режиму",
-        "zh-cn": "添加紧凑模式支持"
       }
     },
     "titleLang": {
