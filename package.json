@@ -6,7 +6,7 @@
   "scripts": {
     "test": "npm run test:package && npm run test:unit && npm run test:integration",
     "test:package": "mocha test/package --exit",
-    "test:unit": "mocha test/unit_parsing.js --exit",
+    "test:unit": "mocha test/unit_parsing.js test/unit_config.js --exit",
     "test:integration": "mocha test/integration --exit",
     "lint": "eslint .",
     "release": "release-script",

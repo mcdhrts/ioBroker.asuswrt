@@ -13,6 +13,7 @@ const utils = require('@iobroker/adapter-core');
 const deviceCommand = 'PATH=$PATH:/bin:/usr/sbin:/sbin && ip neigh';
 const fs = require('node:fs');
 const { parseNeighborOutput } = require('./lib/parsing');
+const { normalizeMac, isEncryptedValue, findPlaintextSecrets } = require('./lib/config');
 
 //Maybe in future releases
 //const clearIPCacheCommand = 'ip -s -s neigh flush all';
@@ -32,7 +33,7 @@ function startAdapter(options) {
         name: 'asuswrt',
 
         ready: function () {
-            main();
+            main().catch(e => adapter.log.error(`Startup failed: ${e.message}`));
         },
 
         unload: function (callback) {
@@ -82,189 +83,111 @@ process.on('SIGINT', function () {
     }
 });
 
-function createDevice(name, mac, callback) {
-    const id = mac.replace(/:/g, '').toLowerCase();
+const DEVICE_STATES = [
+    { id: 'last_time_seen_active', type: 'string', def: '-', desc: 'last update' },
+    { id: 'ip_address', type: 'string', def: '', desc: 'Last known IP Address' },
+    { id: 'mac', type: 'string', def: null, desc: 'MAC address' },
+    { id: 'last_status', type: 'string', def: '', desc: 'last known status' },
+    { id: 'active', type: 'boolean', def: false, desc: 'Device Active' },
+];
 
-    adapter.setObjectNotExists(
-        id,
-        {
-            type: 'device',
+/**
+ * Creates the device object and its states. Existing objects are left untouched,
+ * so this also completes devices created by older versions.
+ *
+ * @param {string} name - Device name from the config
+ * @param {string} mac - MAC address from the config
+ */
+async function createDevice(name, mac) {
+    const id = normalizeMac(mac);
+
+    await adapter.setObjectNotExistsAsync(id, {
+        type: 'device',
+        common: {
+            name: name || mac,
+        },
+        native: {
+            mac: mac,
+        },
+    });
+
+    for (const state of DEVICE_STATES) {
+        await adapter.setObjectNotExistsAsync(`${id}.${state.id}`, {
+            type: 'state',
             common: {
                 name: name || mac,
+                def: state.def === null ? mac : state.def,
+                type: state.type,
+                read: true,
+                write: false,
+                role: 'value',
+                desc: state.desc,
             },
             native: {
-                mac: mac,
+                mac: id,
             },
-        },
-        () => {
-            const states = [
-                {
-                    id: 'last_time_seen_active',
-                    common: {
-                        name: name || mac,
-                        def: '-',
-                        type: 'string',
-                        read: true,
-                        write: false,
-                        role: 'value',
-                        desc: 'last update',
-                    },
-                },
-                {
-                    id: 'ip_address',
-                    common: {
-                        name: name || mac,
-                        def: '',
-                        type: 'string',
-                        read: true,
-                        write: false,
-                        role: 'value',
-                        desc: 'Last known IP Address',
-                    },
-                },
-                {
-                    id: 'mac',
-                    common: {
-                        name: name || mac,
-                        def: mac,
-                        type: 'string',
-                        read: true,
-                        write: false,
-                        role: 'value',
-                        desc: 'MAC address',
-                    },
-                },
-                {
-                    id: 'last_status',
-                    common: {
-                        name: name || mac,
-                        def: '',
-                        type: 'string',
-                        read: true,
-                        write: false,
-                        role: 'value',
-                        desc: 'last known status',
-                    },
-                },
-                {
-                    id: 'active',
-                    common: {
-                        name: name || mac,
-                        def: false,
-                        type: 'boolean',
-                        read: true,
-                        write: false,
-                        role: 'value',
-                        desc: 'Device Active',
-                    },
-                },
-            ];
+        });
+    }
 
-            states.forEach(state => {
-                adapter.setObjectNotExists(
-                    `${id}.${state.id}`,
-                    {
-                        type: 'state',
-                        common: state.common,
-                        native: {
-                            mac: id,
-                        },
-                    },
-                    callback,
-                );
-            });
-
-            adapter.log.debug(`${id} generated ${mac}`);
-        },
-    );
+    adapter.log.debug(`${id} generated ${mac}`);
 }
 
 function syncConfig(callback) {
     adapter.getStatesOf('', host, function (err, _states) {
-        const configToDelete = [];
-        const configToAdd = [];
-        let k;
-        let id;
-        if (adapter.config.devices) {
-            for (k = 0; k < adapter.config.devices.length; k++) {
-                configToAdd.push(adapter.config.devices[k].mac);
+        // configured devices by normalized MAC (the form used in object IDs and native.mac of the states)
+        const configured = new Map();
+        for (const device of adapter.config.devices || []) {
+            const id = normalizeMac(device.mac);
+            if (id) {
+                configured.set(id, device);
             }
         }
 
         const tasks = [];
+        const toDelete = new Set();
 
-        if (_states) {
-            for (let j = 0; j < _states.length; j++) {
-                const mac = _states[j].native.mac;
-                if (!mac) {
-                    adapter.log.warn(`No mac address found for ${JSON.stringify(_states[j])}`);
-                    continue;
-                }
-                id = mac.replace(/:/g, '');
-                id = id.toLowerCase();
-                const pos = configToAdd.indexOf(mac);
-                if (pos != -1) {
-                    configToAdd.splice(pos, 1);
-                    for (let u = 0; u < adapter.config.devices.length; u++) {
-                        if (adapter.config.devices[u].mac == mac) {
-                            if (
-                                _states[j].common.name !==
-                                (adapter.config.devices[u].name || adapter.config.devices[u].mac)
-                            ) {
-                                tasks.push({
-                                    type: 'extendObject',
-                                    id: _states[j]._id,
-                                    data: {
-                                        common: {
-                                            name: adapter.config.devices[u].name || adapter.config.devices[u].mac,
-                                            read: true,
-                                            write: false,
-                                        },
-                                    },
-                                });
-                            } else if (typeof _states[j].common.read !== 'boolean') {
-                                tasks.push({
-                                    type: 'extendObject',
-                                    id: _states[j]._id,
-                                    data: { common: { read: true, write: false } },
-                                });
-                            }
-                        }
-                    }
-                } else {
-                    configToDelete.push(mac);
-                }
+        for (const state of _states || []) {
+            const id = normalizeMac(state.native && state.native.mac);
+            if (!id) {
+                adapter.log.warn(`No mac address found for ${JSON.stringify(state)}`);
+                continue;
             }
-        }
 
-        if (configToDelete.length) {
-            for (let e = 0; e < configToDelete.length; e++) {
-                id = configToDelete[e].replace(/:/g, '');
-                id = id.toLowerCase();
+            const device = configured.get(id);
+            if (!device) {
+                toDelete.add(id);
+                continue;
+            }
+
+            const name = device.name || device.mac;
+            if (state.common.name !== name) {
                 tasks.push({
-                    type: 'delObject',
-                    id: id,
+                    type: 'extendObject',
+                    id: state._id,
+                    data: { common: { name: name, read: true, write: false } },
+                });
+            } else if (typeof state.common.read !== 'boolean') {
+                tasks.push({
+                    type: 'extendObject',
+                    id: state._id,
+                    data: { common: { read: true, write: false } },
                 });
             }
         }
 
-        processTasks(tasks, function () {
-            let count = 0;
-            if (configToAdd.length) {
-                for (let r = 0; r < adapter.config.devices.length; r++) {
-                    if (configToAdd.indexOf(adapter.config.devices[r].mac) !== -1) {
-                        count++;
-                        createDevice(adapter.config.devices[r].name, adapter.config.devices[r].mac, function () {
-                            if (!--count && callback) {
-                                callback();
-                            }
-                        });
-                    }
+        for (const id of toDelete) {
+            tasks.push({ type: 'delObject', id: id });
+        }
+
+        processTasks(tasks, async function () {
+            for (const device of configured.values()) {
+                try {
+                    await createDevice(device.name, device.mac);
+                } catch (e) {
+                    adapter.log.error(`Cannot create objects for ${device.mac}: ${e.message}`);
                 }
             }
-            if (!count && callback) {
-                callback();
-            }
+            callback && callback();
         });
     });
 }
@@ -567,13 +490,11 @@ function getActiveDevices(hosts) {
         for (let i = 0; i < adapter.config.devices.length; i++) {
             if (adapter.config.devices[i].mac.length > 11) {
                 if (adapter.config.devices[i].active) {
-                    try {
-                        let mac = sanitizeMac(adapter.config.devices[i].mac);
-                        mac = mac.replace(/:/g, '');
-                        mac = mac.toLowerCase();
+                    const mac = normalizeMac(adapter.config.devices[i].mac);
+                    if (mac) {
                         hosts.push(mac);
-                    } catch (err) {
-                        adapter.log.warn(`Skipping invalid MAC: ${err.message}`);
+                    } else {
+                        adapter.log.warn(`Skipping invalid MAC: ${adapter.config.devices[i].mac}`);
                     }
                 }
             }
@@ -632,15 +553,6 @@ function validateHostname(inputText) {
     return !!inputText.match(validHostnameRegex);
 }
 
-function sanitizeMac(mac) {
-    const sanitized = mac.replace(/[^0-9A-Fa-f:]/g, '');
-    const macRegex = /^([0-9A-Fa-f]{2}[:]){5}([0-9A-Fa-f]{2})$/;
-    if (!macRegex.test(sanitized)) {
-        throw new Error(`Invalid MAC address format: ${mac}`);
-    }
-    return sanitized;
-}
-
 function validateConfig() {
     const errors = [];
 
@@ -669,10 +581,9 @@ function validateConfig() {
 
     // Validate MAC addresses
     if (adapter.config.devices) {
-        const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
         for (let idx = 0; idx < adapter.config.devices.length; idx++) {
             const device = adapter.config.devices[idx];
-            if (device.mac && !macRegex.test(device.mac)) {
+            if (device.mac && !normalizeMac(device.mac)) {
                 errors.push(`Invalid MAC address for device ${idx + 1}: ${device.mac}`);
             }
         }
@@ -692,7 +603,38 @@ function validateConfig() {
     return errors;
 }
 
-function main() {
+/**
+ * Versions before 1.0.6 stored the password in plain text. Since `encryptedNative` was added,
+ * js-controller "decrypts" such a value on start into garbage and does not migrate it on upgrade.
+ * Take the plain text value and store it encrypted.
+ */
+async function migratePlaintextSecrets() {
+    // with a legacy (non-AES) system secret encrypted values cannot be told from plain text
+    if (!isEncryptedValue(adapter.encrypt('probe'))) {
+        adapter.log.debug('Legacy system secret, skipping migration of plain text secrets');
+        return;
+    }
+
+    const instance = await adapter.getForeignObjectAsync(`system.adapter.${adapter.namespace}`);
+    const attrs = (instance && instance.encryptedNative) || [];
+    const plain = findPlaintextSecrets(instance && instance.native, attrs);
+    const names = Object.keys(plain);
+    if (!names.length) {
+        return;
+    }
+
+    Object.assign(adapter.config, plain);
+    adapter.log.info(`Encrypting ${names.join(', ')}, stored in plain text by an older adapter version`);
+    await adapter.updateConfig(plain);
+}
+
+async function main() {
+    try {
+        await migratePlaintextSecrets();
+    } catch (e) {
+        adapter.log.warn(`Migration of plain text secrets failed: ${e.message}`);
+    }
+
     if (!adapter.config.devices) {
         adapter.log.info('No Devices to watch configured');
         stop();
